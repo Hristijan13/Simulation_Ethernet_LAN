@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ethernet LAN & MAC Protocol Simulator — Interactive Lab</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div>
+          <h1>Ethernet LAN &amp; MAC Protocol Simulator</h1>
+          <p class="subtitle">
+            Interactive simulation of ALOHA, CSMA, CSMA/CD (IEEE 802.3), and
+            Switched Full-Duplex Ethernet
+          </p>
+        </div>
+        <div class="topbar-actions">
+          <button
+            id="btnRunSweep"
+            class="btn btn-accent"
+            title="Simulates all protocols from G=0.1 to 5.0 in one click"
+          >
+            ⚡ Compute S vs G Comparison
+          </button>
+          <button
+            id="btnTheme"
+            class="btn btn-ghost"
+            title="Toggle light/dark theme"
+          >
+            🌓 Theme
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="panel controls-panel">
+        <h2>1. Simulation Configuration</h2>
+
+        <div class="control-group">
+          <label for="protocolSelect"
+            >Medium Access Control (MAC) Protocol</label
+          >
+          <select id="protocolSelect">
+            <option value="csmacd" selected>
+              CSMA/CD (IEEE 802.3 Classic Ethernet)
+            </option>
+            <option value="pure_aloha">
+              Pure ALOHA (Uncoordinated Access)
+            </option>
+            <option value="slotted_aloha">
+              Slotted ALOHA (Synchronized Slots)
+            </option>
+            <option value="1p_csma">1-Persistent CSMA</option>
+            <option value="np_csma">Non-Persistent CSMA</option>
+            <option value="pp_csma">p-Persistent CSMA</option>
+            <option value="switched">
+              Switched Full-Duplex Ethernet (L2 Switch)
+            </option>
+          </select>
+          <div id="protocolDesc" class="proto-desc"></div>
+        </div>
+
+        <div class="control-group">
+          <div class="label-row">
+            <label for="stationsRange">Number of Stations (N)</label>
+            <span id="stationsVal" class="val-badge">6</span>
+          </div>
+          <input
+            id="stationsRange"
+            type="range"
+            min="2"
+            max="12"
+            step="1"
+            value="6"
+          />
+        </div>
+
+        <div class="control-group">
+          <div class="label-row">
+            <label for="loadRange">Offered Load (G)</label>
+            <span id="loadVal" class="val-badge">1.20</span>
+          </div>
+          <input
+            id="loadRange"
+            type="range"
+            min="0.1"
+            max="5.0"
+            step="0.1"
+            value="1.2"
+          />
+        </div>
+
+        <div class="control-group">
+          <div class="label-row">
+            <label for="frameRange">Frame Size (L)</label>
+            <span id="frameVal" class="val-badge">256 B</span>
+          </div>
+          <input
+            id="frameRange"
+            type="range"
+            min="32"
+            max="1518"
+            step="32"
+            value="256"
+          />
+        </div>
+
+        <div class="control-group">
+          <div class="label-row">
+            <label for="cableRange">Cable Segment Length (d)</label>
+            <span id="cableVal" class="val-badge">1000 m</span>
+          </div>
+          <input
+            id="cableRange"
+            type="range"
+            min="50"
+            max="2500"
+            step="50"
+            value="1000"
+          />
+        </div>
+
+        <div class="control-group" id="pGroup" style="display: none">
+          <div class="label-row">
+            <label for="pRange">Probability p (for p-Persistent)</label>
+            <span id="pVal" class="val-badge">0.30</span>
+          </div>
+          <input
+            id="pRange"
+            type="range"
+            min="0.05"
+            max="1.0"
+            step="0.05"
+            value="0.30"
+          />
+        </div>
+
+        <div class="control-group">
+          <div class="label-row">
+            <label for="speedRange">Animation Speed</label>
+            <span id="speedVal" class="val-badge">1.0x</span>
+          </div>
+          <input
+            id="speedRange"
+            type="range"
+            min="0.25"
+            max="3.0"
+            step="0.25"
+            value="1.0"
+          />
+        </div>
+
+        <div class="btn-row">
+          <button id="btnPlay" class="btn btn-primary">⏸ Pause</button>
+          <button id="btnReset" class="btn btn-secondary">↺ Reset</button>
+        </div>
+
+        <div class="manual-box">
+          <h3>Manual Testing (For Live Demo)</h3>
+          <div class="btn-row">
+            <button id="btnSendOne" class="btn btn-outline">
+              📤 Send from PC 1
+            </button>
+            <button id="btnForceCollision" class="btn btn-danger">
+              💥 Force Collision (2 Stations)
+            </button>
+          </div>
+        </div>
+
+        <div id="rttRuleBox" class="rtt-box ok">
+          <div class="rtt-title">CSMA/CD Timing Rule (T_frame ≥ 2 · t_p)</div>
+          <div id="rttDetails" class="rtt-details"></div>
+        </div>
+      </aside>
+
+      <section class="workspace">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Throughput (S)</div>
+            <div id="kpiThroughput" class="kpi-value">0.000</div>
+            <div id="kpiTheo" class="kpi-sub">Theory: —</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Successful Frames</div>
+            <div id="kpiSuccess" class="kpi-value text-green">0</div>
+            <div id="kpiUtil" class="kpi-sub">Channel Utilization: 0%</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Total Collisions</div>
+            <div id="kpiCollisions" class="kpi-value text-red">0</div>
+            <div id="kpiCollRate" class="kpi-sub">
+              Collisions / Attempts: 0%
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Average Access Delay</div>
+            <div id="kpiDelay" class="kpi-value">0.00 ms</div>
+            <div id="kpiTime" class="kpi-sub">Sim Time: 0.0 ms</div>
+          </div>
+        </div>
+
+        <div class="panel canvas-panel">
+          <div class="panel-head">
+            <h2>2. Live Physical Medium Animation</h2>
+            <div class="legend-inline">
+              <span class="dot dot-idle"></span> Idle
+              <span class="dot dot-tx"></span> Transmitting
+              <span class="dot dot-col"></span> Collision / Jam
+              <span class="dot dot-bo"></span> Backoff Wait
+            </div>
+          </div>
+          <canvas id="topologyCanvas" width="980" height="235"></canvas>
+        </div>
+
+        <div class="panel canvas-panel">
+          <div class="panel-head">
+            <h2>3. Per-Station Packet Timeline</h2>
+            <span class="hint-text"
+              >Green = Success | Red = Collision + Jam | Yellow = BEB Backoff
+              Wait</span
+            >
+          </div>
+          <canvas id="timelineCanvas" width="980" height="210"></canvas>
+        </div>
+
+        <div class="bottom-grid">
+          <div class="panel canvas-panel">
+            <div class="panel-head">
+              <h2>4. Chart: Throughput (S) vs. Offered Load (G)</h2>
+              <span class="hint-text"
+                >Dot = current operating point; curves = sweep</span
+              >
+            </div>
+            <canvas id="chartCanvas" width="560" height="270"></canvas>
+          </div>
+
+          <div class="panel log-panel">
+            <div class="panel-head">
+              <h2>5. Event Log</h2>
+              <button id="btnClearLog" class="btn btn-xs btn-ghost">
+                Clear
+              </button>
+            </div>
+            <div id="eventLog" class="event-log"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script src="simulator.js"></script>
+  </body>
+</html>
